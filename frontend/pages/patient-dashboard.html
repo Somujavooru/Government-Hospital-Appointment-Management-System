@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Patient Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+  <body>
+    <div id="appNav"></div>
+    <div class="container page-wrap">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>Patient Dashboard</h3>
+        <div>
+          <a href="appointment-booking.html" class="btn btn-primary">Book New</a>
+        </div>
+      </div>
+
+      <div id="alertBox"></div>
+      <div class="card card-soft p-3 mb-3">
+        <div class="row g-2">
+          <div class="col-md-4">
+            <input id="dateFilter" type="date" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <select id="statusFilter" class="form-select">
+              <option value="">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="col-md-4 d-grid">
+            <button id="filterBtn" class="btn btn-outline-primary">Apply Filters</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-soft p-4">
+        <h5 class="mb-3">My Appointments</h5>
+        <div class="table-responsive">
+          <table class="table table-striped">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time Slot</th>
+                <th>Doctor</th>
+                <th>Department</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="appointmentRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/app.js"></script>
+    <script>
+      requireRole("patient", "patient-login.html");
+      mountNavbar();
+
+      const badgeClass = (status) => {
+        if (status === "Confirmed") return "bg-success";
+        if (status === "Pending") return "bg-warning text-dark";
+        if (status === "Completed") return "bg-primary";
+        return "bg-danger";
+      };
+
+      const loadAppointments = async () => {
+        try {
+          const params = new URLSearchParams();
+          const date = document.getElementById("dateFilter").value;
+          const status = document.getElementById("statusFilter").value;
+          if (date) params.set("date", date);
+          if (status) params.set("status", status);
+
+          const appointments = await apiRequest(
+            `/appointments/patient${params.toString() ? `?${params}` : ""}`
+          );
+          const rows = document.getElementById("appointmentRows");
+
+          if (!appointments.length) {
+            rows.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No appointments found</td></tr>';
+            return;
+          }
+
+          rows.innerHTML = appointments
+            .map(
+              (a) => `
+                <tr>
+                  <td>${new Date(a.appointmentDate).toLocaleDateString()}</td>
+                  <td>${a.timeSlot}</td>
+                  <td>${a.doctorId?.fullName || "-"}</td>
+                  <td>${a.departmentId?.name || "-"}</td>
+                  <td><span class="badge status-badge ${badgeClass(a.status)}">${a.status}</span></td>
+                </tr>
+              `
+            )
+            .join("");
+        } catch (error) {
+          showAlert("alertBox", error.message || "Failed to load appointments");
+        }
+      };
+
+      document.getElementById("filterBtn").addEventListener("click", loadAppointments);
+      loadAppointments();
+    </script>
+  </body>
+</html>
+

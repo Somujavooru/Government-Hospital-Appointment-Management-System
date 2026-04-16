@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Book Appointment</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+  <body>
+    <div id="appNav"></div>
+    <div class="container page-wrap">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>Book Appointment</h3>
+      </div>
+
+      <div id="alertBox"></div>
+
+      <div class="card card-soft p-4">
+        <p class="text-muted">Patient login is required to submit appointment booking.</p>
+        <form id="bookingForm" novalidate>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Department</label>
+              <select id="departmentId" class="form-select" required></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Doctor</label>
+              <select id="doctorId" class="form-select" required></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Appointment Date</label>
+              <input id="appointmentDate" type="date" class="form-control" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Time Slot</label>
+              <input id="timeSlot" class="form-control" placeholder="e.g. 10:00-10:30" required />
+            </div>
+          </div>
+          <button class="btn btn-primary mt-3">Book Appointment</button>
+        </form>
+
+        <div id="confirmationBox" class="mt-3"></div>
+      </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/app.js"></script>
+    <script>
+      requireRole("patient", "patient-login.html");
+      mountNavbar();
+
+      let allDoctors = [];
+      let latestAppointment = null;
+
+      const loadDepartmentsAndDoctors = async () => {
+        try {
+          const [departments, doctors] = await Promise.all([
+            apiRequest("/departments"),
+            apiRequest("/doctors")
+          ]);
+
+          allDoctors = doctors;
+
+          const depSelect = document.getElementById("departmentId");
+          depSelect.innerHTML = '<option value="">Select Department</option>';
+          departments.forEach((dep) => {
+            depSelect.innerHTML += `<option value="${dep._id}">${dep.name}</option>`;
+          });
+
+          renderDoctors();
+        } catch (error) {
+          showAlert("alertBox", error.message || "Failed to load booking data");
+        }
+      };
+
+      const renderDoctors = () => {
+        const depId = document.getElementById("departmentId").value;
+        const doctorSelect = document.getElementById("doctorId");
+        const doctors = depId ? allDoctors.filter((d) => d.departmentId?._id === depId) : allDoctors;
+
+        doctorSelect.innerHTML = '<option value="">Select Doctor</option>';
+        doctors.forEach((doc) => {
+          doctorSelect.innerHTML += `<option value="${doc._id}">${doc.fullName} (${doc.specialization})</option>`;
+        });
+      };
+
+      document.getElementById("departmentId").addEventListener("change", renderDoctors);
+
+      document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        if (getRole() !== "patient") {
+          showAlert("alertBox", "Please login as patient before booking.");
+          return;
+        }
+
+        const departmentId = document.getElementById("departmentId").value;
+        const doctorId = document.getElementById("doctorId").value;
+        const appointmentDate = document.getElementById("appointmentDate").value;
+        const timeSlot = document.getElementById("timeSlot").value.trim();
+
+        if (!departmentId || !doctorId || !appointmentDate || !timeSlot) {
+          showAlert("alertBox", "All fields are required.");
+          return;
+        }
+
+        try {
+          const data = await apiRequest("/appointments", {
+            method: "POST",
+            body: JSON.stringify({ departmentId, doctorId, appointmentDate, timeSlot })
+          });
+
+          latestAppointment = data.appointment;
+
+          showAlert(
+            "alertBox",
+            `Appointment booked successfully. Status: ${data.appointment.status}`,
+            "success"
+          );
+
+          document.getElementById("confirmationBox").innerHTML = `
+            <div class="alert alert-success d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+              <div>
+                <strong>Booking Confirmed</strong><br />
+                Appointment ID: ${data.appointment._id}<br />
+                Status: ${data.appointment.status}
+              </div>
+              <button id="downloadReceiptBtn" class="btn btn-sm btn-success">Download PDF Receipt</button>
+            </div>
+          `;
+
+          document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
+            try {
+              downloadAppointmentReceipt(latestAppointment, getUser());
+            } catch (pdfError) {
+              showAlert("alertBox", pdfError.message || "Failed to generate receipt PDF");
+            }
+          });
+
+          document.getElementById("bookingForm").reset();
+          renderDoctors();
+        } catch (error) {
+          showAlert("alertBox", error.message || "Failed to book appointment");
+        }
+      });
+
+      loadDepartmentsAndDoctors();
+    </script>
+  </body>
+</html>
+

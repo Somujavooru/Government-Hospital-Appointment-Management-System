@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Doctors List</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+  <body>
+    <div id="appNav"></div>
+    <div class="container page-wrap">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>Available Doctors</h3>
+      </div>
+      <div id="alertBox"></div>
+
+      <div class="card card-soft p-3 mb-3">
+        <div class="row g-2">
+          <div class="col-md-4">
+            <input id="nameSearch" class="form-control" placeholder="Search by doctor name" />
+          </div>
+          <div class="col-md-4">
+            <input id="specializationSearch" class="form-control" placeholder="Search by specialization" />
+          </div>
+          <div class="col-md-3">
+            <select id="departmentFilter" class="form-select"></select>
+          </div>
+          <div class="col-md-1 d-grid">
+            <button id="searchBtn" class="btn btn-primary">Go</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="doctorList" class="row g-3"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/app.js"></script>
+    <script>
+      mountNavbar();
+
+      const loadDepartments = async () => {
+        const departments = await apiRequest("/departments");
+        const select = document.getElementById("departmentFilter");
+        select.innerHTML = '<option value="">All Departments</option>';
+        departments.forEach((dep) => {
+          select.innerHTML += `<option value="${dep._id}">${dep.name}</option>`;
+        });
+      };
+
+      const loadDoctors = async () => {
+        try {
+          const params = new URLSearchParams();
+          const departmentId = document.getElementById("departmentFilter").value;
+          const name = document.getElementById("nameSearch").value.trim();
+          const specialization = document.getElementById("specializationSearch").value.trim();
+
+          if (departmentId) params.set("departmentId", departmentId);
+          if (name) params.set("name", name);
+          if (specialization) params.set("specialization", specialization);
+
+          const doctors = await apiRequest(`/doctors${params.toString() ? `?${params}` : ""}`);
+          const container = document.getElementById("doctorList");
+
+          if (!doctors.length) {
+            container.innerHTML = '<p class="text-muted">No doctors found.</p>';
+            return;
+          }
+
+          container.innerHTML = doctors
+            .map(
+              (doc) => `
+                <div class="col-md-6 col-lg-4">
+                  <div class="card card-soft p-3 h-100">
+                    <h5>${doc.fullName}</h5>
+                    <p class="mb-1"><strong>Specialization:</strong> ${doc.specialization}</p>
+                    <p class="mb-1"><strong>Department:</strong> ${doc.departmentId?.name || "-"}</p>
+                    <p class="mb-0"><strong>Phone:</strong> ${doc.phone}</p>
+                  </div>
+                </div>
+              `
+            )
+            .join("");
+        } catch (error) {
+          showAlert("alertBox", error.message || "Failed to load doctors");
+        }
+      };
+
+      document.getElementById("searchBtn").addEventListener("click", loadDoctors);
+
+      const initialize = async () => {
+        await loadDepartments();
+        await loadDoctors();
+      };
+
+      initialize();
+    </script>
+  </body>
+</html>
+

@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+  <body>
+    <div id="appNav"></div>
+    <div class="container-fluid page-wrap px-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>Admin Dashboard</h3>
+      </div>
+
+      <div id="alertBox"></div>
+
+      <div class="row g-3">
+        <div class="col-lg-4">
+          <div class="card card-soft p-3">
+            <h5>Add Department</h5>
+            <form id="departmentForm" class="row g-2" novalidate>
+              <div class="col-12"><input id="depName" class="form-control" placeholder="Department Name" required /></div>
+              <div class="col-12"><textarea id="depDesc" class="form-control" placeholder="Description" required></textarea></div>
+              <div class="col-12"><button class="btn btn-primary w-100">Add Department</button></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-8">
+          <div class="card card-soft p-3">
+            <h5>Departments</h5>
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead><tr><th>Name</th><th>Description</th><th>Actions</th></tr></thead>
+                <tbody id="departmentRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-lg-5">
+          <div class="card card-soft p-3">
+            <h5>Add Doctor</h5>
+            <form id="doctorForm" class="row g-2" novalidate>
+              <div class="col-12"><input id="docName" class="form-control" placeholder="Doctor Name" required /></div>
+              <div class="col-12"><input id="docEmail" type="email" class="form-control" placeholder="Email" required /></div>
+              <div class="col-12"><input id="docPhone" class="form-control" placeholder="Phone" required /></div>
+              <div class="col-12"><input id="docSpecialization" class="form-control" placeholder="Specialization" required /></div>
+              <div class="col-12"><select id="docDepartment" class="form-select" required></select></div>
+              <div class="col-12"><input id="docPassword" type="password" class="form-control" placeholder="Password (min 6 chars)" required /></div>
+              <div class="col-12"><button class="btn btn-success w-100">Add Doctor</button></div>
+            </form>
+          </div>
+
+          <div class="card card-soft p-3 mt-3">
+            <h5>Update Doctor Schedules</h5>
+            <form id="scheduleForm" novalidate>
+              <div class="mb-2"><select id="scheduleDoctor" class="form-select" required></select></div>
+              <div class="mb-2">
+                <textarea id="scheduleJson" class="form-control" rows="6" required>[{"dayOfWeek":"Monday","slots":["09:00-09:30"]}]</textarea>
+              </div>
+              <button class="btn btn-warning w-100">Save Schedule</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div class="card card-soft p-3">
+            <h5>Doctors</h5>
+            <div class="row g-2 mb-2">
+              <div class="col-md-5">
+                <input id="doctorNameSearch" class="form-control form-control-sm" placeholder="Search name" />
+              </div>
+              <div class="col-md-5">
+                <select id="doctorDepartmentFilter" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-2 d-grid">
+                <button id="doctorFilterBtn" class="btn btn-sm btn-outline-primary">Filter</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Actions</th></tr></thead>
+                <tbody id="doctorRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row mt-3">
+        <div class="col-12">
+          <div class="card card-soft p-3">
+            <h5>All Patient Appointments</h5>
+            <div class="row g-2 mb-2">
+              <div class="col-md-4">
+                <input id="appointmentSearch" class="form-control form-control-sm" placeholder="Search patient/doctor/department" />
+              </div>
+              <div class="col-md-3">
+                <input id="appointmentDateFilter" type="date" class="form-control form-control-sm" />
+              </div>
+              <div class="col-md-3">
+                <select id="appointmentStatusFilter" class="form-select form-select-sm">
+                  <option value="">All Status</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="col-md-2 d-grid">
+                <button id="appointmentFilterBtn" class="btn btn-sm btn-outline-primary">Filter</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-striped table-sm">
+                <thead>
+                  <tr>
+                    <th>Patient</th>
+                    <th>Doctor</th>
+                    <th>Department</th>
+                    <th>Date</th>
+                    <th>Slot</th>
+                    <th>Status</th>
+                    <th>Update</th>
+                  </tr>
+                </thead>
+                <tbody id="appointmentRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/app.js"></script>
+    <script>
+      requireRole("admin", "admin-login.html");
+      mountNavbar();
+
+      let departments = [];
+      let doctors = [];
+
+      const statusOptions = ["Pending", "Confirmed", "Completed", "Cancelled"];
+
+      const loadDepartments = async () => {
+        departments = await apiRequest("/departments");
+
+        const depRows = document.getElementById("departmentRows");
+        depRows.innerHTML = departments
+          .map(
+            (dep) => `
+              <tr>
+                <td>${dep.name}</td>
+                <td>${dep.description}</td>
+                <td>
+                  <button class="btn btn-sm btn-outline-primary" onclick="editDepartment('${dep._id}', '${dep.name.replace(/'/g, "\\'")}', '${dep.description.replace(/'/g, "\\'")}')">Edit</button>
+                  <button class="btn btn-sm btn-outline-danger" onclick="deleteDepartment('${dep._id}')">Delete</button>
+                </td>
+              </tr>
+            `
+          )
+          .join("");
+
+        const depSelect = document.getElementById("docDepartment");
+        depSelect.innerHTML = '<option value="">Select Department</option>';
+        departments.forEach((d) => {
+          depSelect.innerHTML += `<option value="${d._id}">${d.name}</option>`;
+        });
+
+        const doctorDepFilter = document.getElementById("doctorDepartmentFilter");
+        doctorDepFilter.innerHTML = '<option value="">All Departments</option>';
+        departments.forEach((d) => {
+          doctorDepFilter.innerHTML += `<option value="${d._id}">${d.name}</option>`;
+        });
+      };
+
+      const loadDoctors = async () => {
+        const params = new URLSearchParams();
+        const doctorName = document.getElementById("doctorNameSearch").value.trim();
+        const departmentId = document.getElementById("doctorDepartmentFilter").value;
+        if (doctorName) params.set("name", doctorName);
+        if (departmentId) params.set("departmentId", departmentId);
+
+        doctors = await apiRequest(`/doctors${params.toString() ? `?${params}` : ""}`);
+
+        document.getElementById("doctorRows").innerHTML = doctors
+          .map(
+            (doc) => `
+              <tr>
+                <td>${doc.fullName}</td>
+                <td>${doc.email}</td>
+                <td>${doc.departmentId?.name || "-"}</td>
+                <td>
+                  <button class="btn btn-sm btn-outline-primary" onclick="editDoctor('${doc._id}')">Edit</button>
+                  <button class="btn btn-sm btn-outline-danger" onclick="deleteDoctor('${doc._id}')">Delete</button>
+                </td>
+              </tr>
+            `
+          )
+          .join("");
+
+        const scheduleDoctor = document.getElementById("scheduleDoctor");
+        scheduleDoctor.innerHTML = '<option value="">Select Doctor</option>';
+        doctors.forEach((doc) => {
+          scheduleDoctor.innerHTML += `<option value="${doc._id}">${doc.fullName}</option>`;
+        });
+      };
+
+      const loadAppointments = async () => {
+        const params = new URLSearchParams();
+        const search = document.getElementById("appointmentSearch").value.trim();
+        const date = document.getElementById("appointmentDateFilter").value;
+        const status = document.getElementById("appointmentStatusFilter").value;
+        if (search) params.set("search", search);
+        if (date) params.set("date", date);
+        if (status) params.set("status", status);
+
+        const appointments = await apiRequest(`/appointments/admin${params.toString() ? `?${params}` : ""}`);
+        document.getElementById("appointmentRows").innerHTML = appointments
+          .map(
+            (a) => `
+              <tr>
+                <td>${a.patientId?.fullName || "-"}</td>
+                <td>${a.doctorId?.fullName || "-"}</td>
+                <td>${a.departmentId?.name || "-"}</td>
+                <td>${new Date(a.appointmentDate).toLocaleDateString()}</td>
+                <td>${a.timeSlot}</td>
+                <td>${a.status}</td>
+                <td>
+                  <select class="form-select form-select-sm" onchange="updateAppointmentStatus('${a._id}', this.value)">
+                    <option value="">Change</option>
+                    ${statusOptions.map((s) => `<option value="${s}">${s}</option>`).join("")}
+                  </select>
+                </td>
+              </tr>
+            `
+          )
+          .join("");
+      };
+
+      window.editDepartment = async (id, name, description) => {
+        const newName = prompt("Department name", name);
+        const newDescription = prompt("Department description", description);
+        if (!newName || !newDescription) return;
+        try {
+          await apiRequest(`/departments/${id}`, {
+            method: "PUT",
+            body: JSON.stringify({ name: newName.trim(), description: newDescription.trim() })
+          });
+          showAlert("alertBox", "Department updated", "success");
+          await loadDepartments();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      };
+
+      window.deleteDepartment = async (id) => {
+        if (!confirm("Delete this department?")) return;
+        try {
+          await apiRequest(`/departments/${id}`, { method: "DELETE" });
+          showAlert("alertBox", "Department deleted", "success");
+          await loadDepartments();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      };
+
+      window.editDoctor = async (id) => {
+        const doc = doctors.find((d) => d._id === id);
+        if (!doc) return;
+
+        const fullName = prompt("Doctor name", doc.fullName);
+        const email = prompt("Doctor email", doc.email);
+        const phone = prompt("Doctor phone", doc.phone);
+        const specialization = prompt("Specialization", doc.specialization);
+        const departmentId = prompt("Department ID", doc.departmentId?._id || "");
+
+        if (!fullName || !email || !phone || !specialization || !departmentId) return;
+
+        try {
+          await apiRequest(`/doctors/${id}`, {
+            method: "PUT",
+            body: JSON.stringify({ fullName, email, phone, specialization, departmentId })
+          });
+          showAlert("alertBox", "Doctor updated", "success");
+          await loadDoctors();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      };
+
+      window.deleteDoctor = async (id) => {
+        if (!confirm("Delete this doctor?")) return;
+        try {
+          await apiRequest(`/doctors/${id}`, { method: "DELETE" });
+          showAlert("alertBox", "Doctor deleted", "success");
+          await loadDoctors();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      };
+
+      window.updateAppointmentStatus = async (id, status) => {
+        if (!status) return;
+        try {
+          await apiRequest(`/appointments/${id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status })
+          });
+          showAlert("alertBox", "Appointment status updated", "success");
+          await loadAppointments();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      };
+
+      document.getElementById("departmentForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("depName").value.trim();
+        const description = document.getElementById("depDesc").value.trim();
+
+        if (!name || !description) {
+          showAlert("alertBox", "Department fields are required");
+          return;
+        }
+
+        try {
+          await apiRequest("/departments", {
+            method: "POST",
+            body: JSON.stringify({ name, description })
+          });
+          showAlert("alertBox", "Department added", "success");
+          e.target.reset();
+          await loadDepartments();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      });
+
+      document.getElementById("doctorForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const payload = {
+          fullName: document.getElementById("docName").value.trim(),
+          email: document.getElementById("docEmail").value.trim(),
+          phone: document.getElementById("docPhone").value.trim(),
+          specialization: document.getElementById("docSpecialization").value.trim(),
+          departmentId: document.getElementById("docDepartment").value,
+          password: document.getElementById("docPassword").value.trim()
+        };
+
+        if (Object.values(payload).some((v) => !v) || payload.password.length < 6) {
+          showAlert("alertBox", "Please complete doctor details correctly.");
+          return;
+        }
+
+        try {
+          await apiRequest("/doctors", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          showAlert("alertBox", "Doctor added", "success");
+          e.target.reset();
+          await loadDoctors();
+        } catch (error) {
+          showAlert("alertBox", error.message);
+        }
+      });
+
+      document.getElementById("scheduleForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const doctorId = document.getElementById("scheduleDoctor").value;
+        const rawSchedules = document.getElementById("scheduleJson").value.trim();
+
+        if (!doctorId || !rawSchedules) {
+          showAlert("alertBox", "Doctor and schedule JSON are required");
+          return;
+        }
+
+        try {
+          const schedules = JSON.parse(rawSchedules);
+          await apiRequest(`/doctors/${doctorId}/schedules`, {
+            method: "PUT",
+            body: JSON.stringify({ schedules })
+          });
+          showAlert("alertBox", "Doctor schedule updated", "success");
+        } catch (error) {
+          showAlert("alertBox", error.message || "Invalid schedule JSON");
+        }
+      });
+
+      document.getElementById("doctorFilterBtn").addEventListener("click", loadDoctors);
+      document.getElementById("appointmentFilterBtn").addEventListener("click", loadAppointments);
+
+      const initializeDashboard = async () => {
+        try {
+          await loadDepartments();
+          await loadDoctors();
+          await loadAppointments();
+        } catch (error) {
+          showAlert("alertBox", error.message || "Failed to load dashboard data");
+        }
+      };
+
+      initializeDashboard();
+    </script>
+  </body>
+</html>
+
